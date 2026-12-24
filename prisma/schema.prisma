@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  A
+  B
+}
+
+enum ContractStatus {
+  pending
+  live
+  fulfilled
+  not_fulfilled
+  disputed
+}
+
+enum OutcomeStatus {
+  fulfilled
+  not_fulfilled
+}
+
+model User {
+  id            String   @id @default(cuid()) @db.VarChar(191)
+  name          String   @db.VarChar(80)
+  email         String   @unique @db.VarChar(191)
+  emailVerified Boolean  @default(false)
+  image         String?  @db.Text
+  role          UserRole @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions            Session[]
+  accounts            Account[]
+  createdContracts    Contract[]  @relation("ContractCreator")
+  proposedOutcomes    Contract[]  @relation("OutcomeProposer")
+  disputedContracts   Contract[]  @relation("DisputeActor")
+  proposedResolutions Contract[]  @relation("ResolutionProposer")
+  agreedResolutions   Contract[]  @relation("ResolutionApprover")
+  signatures          Signature[]
+  events              Event[]
+  wonContracts        Contract[]  @relation("ContractWinner")
+  lostContracts       Contract[]  @relation("ContractLoser")
+
+  @@index([role])
+}
+
+model Session {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  expiresAt DateTime
+  token     String   @unique @db.VarChar(191)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?  @db.VarChar(64)
+  userAgent String?  @db.Text
+  userId    String   @db.VarChar(191)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Account {
+  id                    String    @id @default(cuid()) @db.VarChar(191)
+  accountId             String    @db.VarChar(191)
+  providerId            String    @db.VarChar(191)
+  userId                String    @db.VarChar(191)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.VarChar(255)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model PasscodeEnrollment {
+  id         String    @id @default(cuid()) @db.VarChar(191)
+  role       UserRole  @unique
+  codeHash   String    @unique @db.Char(64)
+  expiresAt  DateTime
+  redeemedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Verification {
+  id         String   @id @default(cuid()) @db.VarChar(191)
+  identifier String   @db.VarChar(191)
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@index([expiresAt])
+}
+
+model Contract {
+  id                       String         @id @default(cuid()) @db.VarChar(191)
+  title                    String         @db.VarChar(120)
+  body                     String         @db.Text
+  condition                String         @db.Text
+  stakes                   String         @db.VarChar(500)
+  deadline                 DateTime?
+  status                   ContractStatus @default(pending)
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  createdById              String         @db.VarChar(191)
+  outcomeProposedById      String?        @db.VarChar(191)
+  outcomeProposedStatus    OutcomeStatus?
+  outcomeProposedAt        DateTime?
+  disputedById             String?        @db.VarChar(191)
+  disputeNote              String?        @db.Text
+  disputedPosition         OutcomeStatus?
+  resolutionProposedById   String?        @db.VarChar(191)
+  resolutionProposedStatus OutcomeStatus?
+  resolutionProposedAt     DateTime?
+  resolutionApprovedById   String?        @db.VarChar(191)
+  winnerId                 String?        @db.VarChar(191)
+  loserId                  String?        @db.VarChar(191)
+  winnerCommentary         String?        @db.Text
+  loserCommentary          String?        @db.Text
+
+  createdBy            User        @relation("ContractCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  outcomeProposedBy    User?       @relation("OutcomeProposer", fields: [outcomeProposedById], references: [id], onDelete: Restrict)
+  disputedBy           User?       @relation("DisputeActor", fields: [disputedById], references: [id], onDelete: Restrict)
+  resolutionProposedBy User?       @relation("ResolutionProposer", fields: [resolutionProposedById], references: [id], onDelete: Restrict)
+  resolutionApprovedBy User?       @relation("ResolutionApprover", fields: [resolutionApprovedById], references: [id], onDelete: Restrict)
+  winner               User?       @relation("ContractWinner", fields: [winnerId], references: [id], onDelete: Restrict)
+  loser                User?       @relation("ContractLoser", fields: [loserId], references: [id], onDelete: Restrict)
+  signatures           Signature[]
+  events               Event[]
+
+  @@index([status, updatedAt])
+  @@index([createdById, createdAt])
+  @@index([deadline])
+  @@index([winnerId])
+  @@index([loserId])
+}
+
+model Signature {
+  id            String   @id @default(cuid()) @db.VarChar(191)
+  contractId    String   @db.VarChar(191)
+  userId        String   @db.VarChar(191)
+  signedAt      DateTime @default(now())
+  signatureText String   @db.VarChar(120)
+  contract      Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, userId])
+  @@index([userId, signedAt])
+}
+
+model Event {
+  id          String   @id @default(cuid()) @db.VarChar(191)
+  contractId  String   @db.VarChar(191)
+  actorId     String   @db.VarChar(191)
+  type        String   @db.VarChar(48)
+  payloadJson Json
+  createdAt   DateTime @default(now())
+  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([contractId, createdAt])
+  @@index([actorId, createdAt])
+}
