@@ -191,7 +191,7 @@ export function ContractDetailPanel({ id }: { id: string }) {
 
   return (
     <article className="card detail-card">
-      <Link href="/contracts" className="btn btn-quiet mobile-back" style={{ minHeight: 30, padding: "4px 0", marginBottom: 10 }}><ArrowLeft size={13} /> All contracts</Link>
+      <Link href="/contracts" className="btn btn-quiet mobile-back"><ArrowLeft size={14} /> Back to all contracts</Link>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <span className="detail-id">CONTRACT #{contract.id.slice(-10).toUpperCase()}</span>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
