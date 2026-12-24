@@ -14,6 +14,7 @@ const secureCookie =
 const allowedOrigins = [
   ...(process.env.APP_ALLOWED_ORIGINS ?? "").split(","),
   process.env.BETTER_AUTH_URL ?? "",
+  "https://bluffy-livid.vercel.app",
 ]
   .map((value) => value.trim())
   .filter(Boolean);
